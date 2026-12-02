@@ -87,10 +87,11 @@ final class TranscriptTest extends WebDriverTestBase {
     $this->assertNotNull($button);
     $this->assertSame('Transcript', $button->getText());
     $this->assertSame('false', $button->getAttribute('aria-expanded'));
-    $body_id = $button->getAttribute('aria-controls');
+    $body_id = (string) $button->getAttribute('aria-controls');
+    $this->assertNotSame('', $body_id);
     $body = $this->getSession()->getPage()->find('css', '#' . $body_id);
     $this->assertNotNull($body);
-    $this->assertFalse($body->isVisible());
+    $this->assertFalse($this->contentShown($body_id), 'The transcript starts closed.');
     // Hidden until found, so find-in-page can still reach it.
     $this->assertSame('until-found', $body->getAttribute('hidden'));
     // Still a heading, so screen reader users can jump to it.
@@ -102,11 +103,11 @@ final class TranscriptTest extends WebDriverTestBase {
     $this->getSession()->executeScript('document.querySelector(".captions-transcripts-transcript__toggle").focus();');
     $this->pressKey("\u{E007}");
     $this->assertTrue($this->getSession()->wait(5000, 'document.querySelector(".captions-transcripts-transcript__toggle").getAttribute("aria-expanded") === "true"'));
-    $this->assertTrue($body->isVisible());
+    $this->assertTrue($this->contentShown($body_id), 'Enter opened the transcript.');
     $session->pageTextContains('Welcome to the Acme Rocket tour & demo.');
     $this->pressKey(' ');
     $this->assertTrue($this->getSession()->wait(5000, 'document.querySelector(".captions-transcripts-transcript__toggle").getAttribute("aria-expanded") === "false"'));
-    $this->assertFalse($body->isVisible());
+    $this->assertFalse($this->contentShown($body_id), 'Space closed the transcript.');
 
     // A find-in-page match opens it.
     $this->getSession()->executeScript('document.getElementById(' . json_encode($body_id) . ').dispatchEvent(new Event("beforematch"));');
@@ -114,7 +115,24 @@ final class TranscriptTest extends WebDriverTestBase {
   }
 
   /**
+   * Returns whether the transcript body's content is shown.
+   *
+   * @param string $id
+   *   The body element's ID.
+   */
+  private function contentShown(string $id): bool {
+    // The browser's own answer. WebDriver's "displayed" check differs between
+    // Chrome versions for hidden="until-found" (content-visibility: hidden):
+    // Chrome 127 calls the box displayed. checkVisibility() is false for
+    // anything inside such a box, and for a display: none one, everywhere.
+    return (bool) $this->getSession()->evaluateScript('(() => { const body = document.getElementById(' . json_encode($id) . '); const first = body && body.firstElementChild; return !!(first && first.checkVisibility()); })()');
+  }
+
+  /**
    * Sends a real keystroke to the focused element.
+   *
+   * @param string $key
+   *   The key, as WebDriver names it.
    */
   private function pressKey(string $key): void {
     $driver = $this->getSession()->getDriver();
