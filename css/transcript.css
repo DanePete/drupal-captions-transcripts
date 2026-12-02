@@ -1,0 +1,81 @@
+/**
+ * @file
+ * Transcript states: the disclosure button, the time buttons and the words
+ * being spoken.
+ */
+
+.captions-transcripts-transcript__toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  cursor: pointer;
+  text-align: start;
+  color: inherit;
+  border: 0;
+  background: none;
+  font: inherit;
+  gap: 0.5em;
+}
+
+/* A chevron that turns with the state, which aria-expanded conveys too. */
+.captions-transcripts-transcript__toggle::after {
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  content: "";
+  transform: translateY(-0.15em) rotate(45deg);
+  border-inline-end: 0.15em solid currentColor;
+  border-block-end: 0.15em solid currentColor;
+}
+
+.captions-transcripts-transcript__toggle[aria-expanded="true"]::after {
+  transform: translateY(0.15em) rotate(-135deg);
+}
+
+.captions-transcripts-transcript__toggle:focus-visible,
+.captions-transcripts-transcript__seek:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.captions-transcripts-transcript__seek {
+  padding: 0 0.25em;
+  cursor: pointer;
+  color: inherit;
+  border: 1px solid currentColor;
+  border-radius: 0.25em;
+  background: none;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.captions-transcripts-transcript__time {
+  font-variant-numeric: tabular-nums;
+}
+
+.captions-transcripts-transcript__speaker,
+.captions-transcripts-transcript__label {
+  font-weight: bold;
+}
+
+.captions-transcripts-transcript__paragraph--description {
+  font-style: italic;
+}
+
+/* Underlined as well as highlighted, so the state does not rely on color. */
+.captions-transcripts-transcript__cue[aria-current="time"] {
+  text-decoration: underline;
+  color: MarkText;
+  background-color: Mark;
+}
+
+/*
+ * A collapsed transcript is hidden="until-found", which browsers hide with
+ * content-visibility rather than display, so both are undone for print.
+ */
+@media print {
+  .captions-transcripts-transcript__body[hidden] {
+    display: block;
+    content-visibility: visible;
+  }
+}

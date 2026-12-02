@@ -1,0 +1,5 @@
+captions_transcripts.report:
+  title: 'Caption coverage'
+  description: 'Which video and audio media have reviewed captions, which are waiting for review, and which have none.'
+  route_name: captions_transcripts.report
+  parent: system.admin_reports

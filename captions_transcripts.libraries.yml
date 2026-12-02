@@ -1,0 +1,21 @@
+# Styles for transcripts: speaker labels, time buttons, the current words.
+transcript:
+  css:
+    component:
+      css/transcript.css: {}
+
+# The show-and-hide button and the links to the player. Only attached when a
+# transcript uses either, so a plain transcript loads no JavaScript.
+transcript.behavior:
+  js:
+    js/transcript.js: {}
+  dependencies:
+    - captions_transcripts/transcript
+    - core/drupal
+    - core/once
+
+# The coverage report and the Captions tab.
+admin:
+  css:
+    theme:
+      css/admin.css: {}

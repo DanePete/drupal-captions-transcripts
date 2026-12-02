@@ -1,0 +1,40 @@
+{
+    "name": "drupal/captions_transcripts",
+    "type": "drupal-module",
+    "description": "WebVTT caption tracks for video and audio media, accessible transcripts, a review step before captions reach visitors, and AI-drafted captions for review.",
+    "keywords": [
+        "Drupal",
+        "accessibility",
+        "captions",
+        "subtitles",
+        "transcript",
+        "WebVTT",
+        "WCAG",
+        "media"
+    ],
+    "homepage": "https://www.drupal.org/project/captions_transcripts",
+    "license": "GPL-2.0-or-later",
+    "authors": [
+        {
+            "name": "Dane Petersen",
+            "homepage": "https://www.drupal.org/u/deadnorth",
+            "role": "Maintainer"
+        }
+    ],
+    "support": {
+        "issues": "https://www.drupal.org/project/issues/captions_transcripts",
+        "source": "https://git.drupalcode.org/project/captions_transcripts"
+    },
+    "require": {
+        "php": ">=8.3",
+        "drupal/core": "^11.3 || ^12"
+    },
+    "require-dev": {
+        "drupal/ai": "^1.5",
+        "drush/drush": "^13 || ^14"
+    },
+    "suggest": {
+        "drupal/ai": "Lets the Captions and Transcripts AI submodule draft captions with any speech-to-text provider, for human review.",
+        "drush/drush": "Drush 13 or later adds commands to set media types up, validate caption files and check caption coverage in deploy scripts."
+    }
+}

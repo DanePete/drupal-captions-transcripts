@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="captions_transcripts">
+  <description>PHP CodeSniffer configuration for Captions and Transcripts.</description>
+  <file>.</file>
+  <arg name="extensions" value="engine,inc,info,install,module,php,profile,test,theme,yml,txt,md"/>
+  <rule ref="Drupal"/>
+  <rule ref="DrupalPractice"/>
+</ruleset>

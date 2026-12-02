@@ -1,0 +1,23 @@
+{#
+/**
+ * @file
+ * Default theme implementation for a written transcript from a text field.
+ *
+ * Available variables:
+ * - attributes: HTML attributes for the wrapper, including the data
+ *   attributes the transcript script reads.
+ * - heading: The heading text.
+ * - heading_level: The heading element, h2 to h6.
+ * - content: The transcript text, already filtered by its text format.
+ * - language: The language of the transcript text.
+ * - direction: Its writing direction, "ltr" or "rtl".
+ *
+ * @ingroup themeable
+ */
+#}
+<div{{ attributes.addClass('captions-transcripts-transcript', 'captions-transcripts-transcript--text') }}>
+  <{{ heading_level }} class="captions-transcripts-transcript__heading" data-captions-transcripts-heading>{{ heading }}</{{ heading_level }}>
+  <div class="captions-transcripts-transcript__body" data-captions-transcripts-body{% if language %} lang="{{ language }}" dir="{{ direction }}"{% endif %}>
+    {{ content }}
+  </div>
+</div>

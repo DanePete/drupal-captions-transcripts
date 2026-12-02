@@ -1,0 +1,29 @@
+{#
+/**
+ * @file
+ * Default theme implementation for an audio element with text tracks.
+ *
+ * Available variables:
+ * - attributes: HTML attributes for the audio element.
+ * - files: Source files. Each has:
+ *   - file: The file entity.
+ *   - source_attributes: HTML attributes for the source element.
+ * - tracks: Text tracks. Each has:
+ *   - attributes: HTML attributes for the track element.
+ *
+ * Browsers do not draw captions for audio; the tracks let a transcript on
+ * the page follow playback.
+ *
+ * @see \Drupal\captions_transcripts\CaptionTrackRenderer::buildTracks()
+ *
+ * @ingroup themeable
+ */
+#}
+<audio {{ attributes }}>
+  {% for file in files %}
+    <source {{ file.source_attributes }} />
+  {% endfor %}
+  {% for track in tracks %}
+    <track {{ track.attributes }} />
+  {% endfor %}
+</audio>

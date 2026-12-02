@@ -1,0 +1,24 @@
+services:
+  _defaults:
+    autowire: true
+
+  logger.channel.captions_transcripts:
+    parent: logger.channel_base
+    arguments: ['captions_transcripts']
+
+  Drupal\captions_transcripts\CaptionFileLoader: {}
+  Drupal\captions_transcripts\ProblemFormatter: {}
+  Drupal\captions_transcripts\CaptionTrackLocator: {}
+  Drupal\captions_transcripts\CaptionTrackRenderer: {}
+  Drupal\captions_transcripts\CaptionCoverage: {}
+  Drupal\captions_transcripts\CaptionSetup: {}
+  Drupal\captions_transcripts\Transcript\TranscriptBuilder: {}
+
+  captions_transcripts.track_access:
+    class: Drupal\captions_transcripts\Access\TrackAccessCheck
+    tags:
+      - { name: access_check, applies_to: _captions_transcripts_track_access }
+  captions_transcripts.review_access:
+    class: Drupal\captions_transcripts\Access\ReviewAccessCheck
+    tags:
+      - { name: access_check, applies_to: _captions_transcripts_review_access }

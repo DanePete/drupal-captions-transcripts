@@ -1,0 +1,5 @@
+captions_transcripts_ai.settings:
+  title: 'AI caption drafting'
+  description: 'Draft captions from media audio with a speech-to-text provider, for review.'
+  route_name: captions_transcripts_ai.settings
+  parent: system.admin_config_media

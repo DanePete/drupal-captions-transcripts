@@ -1,0 +1,4 @@
+review caption tracks:
+  title: 'Review caption tracks'
+  description: 'See caption tracks that are waiting for review, edit their cues, and mark them as reviewed, which shows them to visitors.'
+  restrict access: true

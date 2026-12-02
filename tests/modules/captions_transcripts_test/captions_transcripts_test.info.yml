@@ -1,0 +1,7 @@
+name: 'Captions and Transcripts test'
+type: module
+description: 'Test helpers for Captions and Transcripts.'
+package: Testing
+core_version_requirement: ^11.3 || ^12
+dependencies:
+  - captions_transcripts:captions_transcripts

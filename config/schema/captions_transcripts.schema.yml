@@ -1,0 +1,123 @@
+field.storage_settings.caption_track:
+  type: field.storage_settings.file
+  label: 'Caption track storage settings'
+
+field.field_settings.caption_track:
+  type: base_file_field_field_settings
+  label: 'Caption track settings'
+  mapping:
+    kinds:
+      type: sequence
+      label: 'Allowed kinds'
+      sequence:
+        type: string
+        label: 'Kind'
+        constraints:
+          Choice:
+            choices:
+              - captions
+              - subtitles
+              - descriptions
+              - chapters
+    default_kind:
+      type: string
+      label: 'Kind for new uploads'
+      constraints:
+        Choice:
+          choices:
+            - captions
+            - subtitles
+            - descriptions
+            - chapters
+    reviewed_default:
+      type: boolean
+      label: 'Mark uploads by reviewers as reviewed'
+
+field.value.caption_track:
+  type: mapping
+  label: 'Default value'
+
+field.widget.settings.caption_track:
+  type: field.widget.settings.file_generic
+  label: 'Caption track widget settings'
+
+field.formatter.settings.captions_transcripts_video:
+  type: field.formatter.settings.file_video
+  label: 'Video with captions display settings'
+  mapping:
+    caption_field:
+      type: string
+      label: 'Caption track field'
+      constraints:
+        Regex:
+          pattern: '/^[a-z0-9_]*$/'
+          message: 'The %value field name is not valid.'
+
+field.formatter.settings.captions_transcripts_audio:
+  type: field.formatter.settings.file_audio
+  label: 'Audio with captions display settings'
+  mapping:
+    caption_field:
+      type: string
+      label: 'Caption track field'
+      constraints:
+        Regex:
+          pattern: '/^[a-z0-9_]*$/'
+          message: 'The %value field name is not valid.'
+
+captions_transcripts.transcript_display:
+  type: mapping
+  label: 'Transcript display settings'
+  mapping:
+    heading:
+      type: label
+      label: 'Heading'
+    heading_level:
+      type: string
+      label: 'Heading level'
+      constraints:
+        Choice:
+          choices:
+            - h2
+            - h3
+            - h4
+            - h5
+            - h6
+    collapsible:
+      type: boolean
+      label: 'Let visitors show and hide the transcript'
+    collapsed:
+      type: boolean
+      label: 'Start hidden'
+
+field.formatter.settings.captions_transcripts_transcript:
+  type: captions_transcripts.transcript_display
+  label: 'Transcript display settings'
+  mapping:
+    link_playback:
+      type: boolean
+      label: 'Link the transcript to the player'
+    show_timestamps:
+      type: boolean
+      label: 'Show the time at the start of each paragraph'
+    include_descriptions:
+      type: boolean
+      label: 'Include description tracks'
+    chapter_headings:
+      type: boolean
+      label: 'Use chapter tracks as headings'
+    paragraph_gap:
+      type: float
+      label: 'Pause that starts a new paragraph, in seconds'
+      constraints:
+        Range:
+          min: 0
+          max: 60
+
+field.formatter.settings.captions_transcripts_text_transcript:
+  type: captions_transcripts.transcript_display
+  label: 'Written transcript display settings'
+
+field.formatter.settings.captions_transcripts_download:
+  type: mapping
+  label: 'Caption file links display settings'

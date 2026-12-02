@@ -1,0 +1,13 @@
+services:
+  _defaults:
+    autowire: true
+
+  logger.channel.captions_transcripts_ai:
+    parent: logger.channel_base
+    arguments: ['captions_transcripts_ai']
+
+  Drupal\captions_transcripts_ai\TranscriptionConverter: {}
+  Drupal\captions_transcripts_ai\DraftJobStore: {}
+  Drupal\captions_transcripts_ai\CaptionDrafter: {}
+  Drupal\captions_transcripts_ai\DraftRunner: {}
+  Drupal\captions_transcripts_ai\ReviewFormSection: {}

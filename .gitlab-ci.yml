@@ -1,0 +1,67 @@
+################
+# DrupalCI GitLabCI template.
+#
+# Gitlab-ci.yml to replicate DrupalCI testing for Contrib.
+#
+# With thanks to:
+# - The GitLab Acceleration Initiative participants
+# - DrupalSpoons
+################
+
+################
+# Includes
+#
+# Additional configuration can be provided through includes.
+# One advantage of include files is that if they are updated upstream, the
+# changes affect all pipelines using that include.
+#
+# Includes can be overridden by re-declaring anything provided in an include,
+# here in gitlab-ci.yml.
+# https://docs.gitlab.com/ee/ci/yaml/includes.html#override-included-configuration-values
+################
+
+include:
+  - project: $_GITLAB_TEMPLATES_REPO
+    ref: $_GITLAB_TEMPLATES_REF
+    file:
+      - '/includes/include.drupalci.main.yml'
+      - '/includes/include.drupalci.variables.yml'
+      - '/includes/include.drupalci.workflows.yml'
+
+################
+# Pipeline configuration variables
+#
+# These are the variables provided to the Run Pipeline form that a user may want
+# to override.
+#
+# Docs at https://git.drupalcode.org/project/gitlab_templates/-/blob/main/includes/include.drupalci.variables.yml
+################
+variables:
+  OPT_IN_TEST_NEXT_MAJOR: '1'
+  OPT_IN_TEST_PREVIOUS_MINOR: '1'
+  OPT_IN_TEST_MAX_PHP: '1'
+  # The AI submodule's tests need drupal/ai, which (with field_validation,
+  # which it brings in) has no release for the next core major yet. Let
+  # Composer put them in place there, so the rest of the module is still
+  # tested on that core. Drupal itself refuses to install them on it, so the
+  # AI tests skip themselves, saying why, until drupal/ai supports it.
+  _LENIENT_ALLOW_LIST: 'ai,field_validation'
+
+################
+# Other databases
+#
+# The default phpunit job runs on MariaDB. Captions are stored through the
+# database API only, so the same suite also runs on PostgreSQL and SQLite.
+# The semantic labels are kept current by gitlab_templates.
+################
+phpunit (PostgreSQL):
+  extends: phpunit
+  variables:
+    _TARGET_DB_TYPE: '$POSTGRESQL'
+    _TARGET_DB_VERSION: '$CORE_PGSQL_MIN'
+
+phpunit (SQLite):
+  extends: phpunit
+  variables:
+    _TARGET_DB_TYPE: '$SQLITE'
+    _TARGET_DB_VERSION: '$CORE_SQLITE_MIN'

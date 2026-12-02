@@ -1,0 +1,7 @@
+captions_transcripts_ai.settings:
+  path: '/admin/config/media/captions-transcripts-ai'
+  defaults:
+    _form: '\Drupal\captions_transcripts_ai\Form\SettingsForm'
+    _title: 'AI caption drafting'
+  requirements:
+    _permission: 'administer captions transcripts ai'

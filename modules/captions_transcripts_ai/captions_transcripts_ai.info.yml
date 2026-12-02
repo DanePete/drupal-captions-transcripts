@@ -1,0 +1,9 @@
+name: 'Captions and Transcripts AI'
+type: module
+description: 'Drafts WebVTT captions from a media item’s audio with any speech-to-text provider, for a person to review before anyone else sees them.'
+package: Media
+core_version_requirement: ^11.3 || ^12
+configure: captions_transcripts_ai.settings
+dependencies:
+  - captions_transcripts:captions_transcripts
+  - ai:ai

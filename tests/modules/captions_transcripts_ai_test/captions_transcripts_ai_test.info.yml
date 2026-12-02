@@ -1,0 +1,7 @@
+name: 'Captions and Transcripts AI test provider'
+type: module
+description: 'A fake speech-to-text provider for testing caption drafts. Never calls a real service.'
+package: Testing
+core_version_requirement: ^11.3 || ^12
+dependencies:
+  - ai:ai

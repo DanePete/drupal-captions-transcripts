@@ -1,0 +1,30 @@
+/**
+ * @file
+ * The coverage report and the Captions tab.
+ */
+
+/* Core's "inline" list class is unstyled in the admin themes. */
+.captions-transcripts-report__filters {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  gap: 0.25rem 1.5rem;
+}
+
+.captions-transcripts-report__filters li {
+  margin: 0;
+  padding: 0;
+}
+
+.captions-transcripts-report__filters .is-active {
+  text-decoration: none;
+  color: inherit;
+  font-weight: bold;
+}
+
+/* Admin themes hyphenate table cells, splitting status words and labels. */
+.captions-transcripts-admin-table td {
+  hyphens: manual;
+}

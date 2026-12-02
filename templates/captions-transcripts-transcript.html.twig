@@ -1,0 +1,87 @@
+{#
+/**
+ * @file
+ * Default theme implementation for a transcript built from caption tracks.
+ *
+ * Available variables:
+ * - attributes: HTML attributes for the wrapper, including the data
+ *   attributes the transcript script reads.
+ * - heading: The heading text.
+ * - heading_level: The heading element, h2 to h6.
+ * - sections: The transcript. Each section has:
+ *   - chapter: NULL, or a chapter heading with title, level (2 to 6) and
+ *     start (seconds).
+ *   - paragraphs: Paragraphs, each with:
+ *     - type: "speech" or "description".
+ *     - start: The start time in seconds.
+ *     - clock: The start time for people, such as "1:05".
+ *     - duration: The start time as an HTML duration, such as "PT1M5S".
+ *     - speaker: Who is speaking, or NULL.
+ *     - show_speaker: Whether to name the speaker here.
+ *     - cues: Each with start, end (seconds) and nodes (see cue_nodes).
+ *       Above 10,000 cues a paragraph holds one cue of plain text, its
+ *       cues joined.
+ * - show_timestamps: Whether to show the time of each paragraph.
+ * - language: The language of the transcript text.
+ * - direction: Its writing direction, "ltr" or "rtl".
+ * - interface_language: The language of the labels around it.
+ * - interface_direction: The direction of the labels.
+ *
+ * Node text is plain text, escaped on output. The cue_nodes macro maps the
+ * WebVTT span types onto a fixed set of elements; nothing from the caption
+ * file is ever printed as markup.
+ *
+ * @see \Drupal\captions_transcripts\Transcript\TranscriptBuilder::build()
+ *
+ * @ingroup themeable
+ */
+#}
+{% import _self as transcript %}
+
+{% macro cue_nodes(nodes) %}
+  {%- import _self as transcript -%}
+  {%- for node in nodes -%}
+    {%- if node.type == 'text' -%}
+      {{- node.text -}}
+    {%- elseif node.type == 'i' -%}
+      <i>{{- transcript.cue_nodes(node.children) -}}</i>
+    {%- elseif node.type == 'b' -%}
+      <b>{{- transcript.cue_nodes(node.children) -}}</b>
+    {%- elseif node.type == 'u' -%}
+      <u>{{- transcript.cue_nodes(node.children) -}}</u>
+    {%- elseif node.type == 'ruby' -%}
+      <ruby>{{- transcript.cue_nodes(node.children) -}}</ruby>
+    {%- elseif node.type == 'rt' -%}
+      <rt>{{- transcript.cue_nodes(node.children) -}}</rt>
+    {%- elseif node.type == 'lang' -%}
+      <span lang="{{ node.lang }}">{{- transcript.cue_nodes(node.children) -}}</span>
+    {%- endif -%}
+  {%- endfor -%}
+{% endmacro %}
+
+<div{{ attributes.addClass('captions-transcripts-transcript') }}>
+  <{{ heading_level }} class="captions-transcripts-transcript__heading" data-captions-transcripts-heading>{{ heading }}</{{ heading_level }}>
+  <div class="captions-transcripts-transcript__body" data-captions-transcripts-body{% if language %} lang="{{ language }}" dir="{{ direction }}"{% endif %}>
+    {% for section in sections %}
+      {% if section.chapter %}
+        <h{{ section.chapter.level }} class="captions-transcripts-transcript__chapter" data-captions-transcripts-chapter="{{ section.chapter.start }}">{{ section.chapter.title }}</h{{ section.chapter.level }}>
+      {% endif %}
+      {% for paragraph in section.paragraphs %}
+        <p class="captions-transcripts-transcript__paragraph{{ paragraph.type == 'description' ? ' captions-transcripts-transcript__paragraph--description' }}">
+          {%- if show_timestamps -%}
+            <span class="captions-transcripts-transcript__time" data-captions-transcripts-time="{{ paragraph.start }}"><time datetime="{{ paragraph.duration }}">{{ paragraph.clock }}</time></span>{{ ' ' }}
+          {%- endif -%}
+          {%- if paragraph.type == 'description' -%}
+            <span class="captions-transcripts-transcript__label" lang="{{ interface_language }}" dir="{{ interface_direction }}">{{ 'Description:'|t }}</span>{{ ' ' }}
+          {%- elseif paragraph.show_speaker -%}
+            <span class="captions-transcripts-transcript__speaker">{{ '@speaker:'|t({'@speaker': paragraph.speaker}) }}</span>{{ ' ' }}
+          {%- endif -%}
+          {%- for cue in paragraph.cues -%}
+            <span class="captions-transcripts-transcript__cue" data-captions-transcripts-start="{{ cue.start }}" data-captions-transcripts-end="{{ cue.end }}">{{ transcript.cue_nodes(cue.nodes) }}</span>
+            {%- if not loop.last %} {% endif -%}
+          {%- endfor -%}
+        </p>
+      {% endfor %}
+    {% endfor %}
+  </div>
+</div>

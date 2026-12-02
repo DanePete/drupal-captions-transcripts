@@ -1,0 +1,7 @@
+administer captions transcripts ai:
+  title: 'Administer AI caption drafting'
+  description: 'Choose the speech-to-text provider, the file size limit and whether new media are drafted automatically. Each draft is a paid provider call.'
+  restrict access: true
+request ai caption drafts:
+  title: 'Request AI caption drafts'
+  description: 'Ask for captions to be drafted by speech recognition from a media item you can review. Drafts are never shown to visitors until they are reviewed.'

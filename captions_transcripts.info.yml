@@ -1,0 +1,8 @@
+name: 'Captions and Transcripts'
+type: module
+description: 'WebVTT caption tracks for video and audio media, accessible transcripts, and a review step before anything reaches visitors.'
+package: Media
+core_version_requirement: ^11.3 || ^12
+dependencies:
+  - drupal:file
+  - drupal:media

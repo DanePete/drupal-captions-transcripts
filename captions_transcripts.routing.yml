@@ -1,0 +1,72 @@
+captions_transcripts.track:
+  path: '/captions-transcripts/track/{entity_type}/{entity}/{field_name}/{file}'
+  defaults:
+    _controller: '\Drupal\captions_transcripts\Controller\TrackController::serve'
+  requirements:
+    # Reviewed tracks follow the host entity's view access; drafts need the
+    # review permission. See TrackAccessCheck.
+    _captions_transcripts_track_access: 'TRUE'
+    entity_type: '[a-z0-9_]+'
+    field_name: '[a-z0-9_]+'
+    file: '\d+'
+  options:
+    parameters:
+      entity:
+        type: entity:{entity_type}
+      file:
+        type: entity:file
+
+entity.media.captions_review:
+  path: '/media/{media}/captions'
+  defaults:
+    _form: '\Drupal\captions_transcripts\Form\CaptionReviewForm'
+    _title_callback: '\Drupal\captions_transcripts\Form\CaptionReviewForm::title'
+  requirements:
+    _captions_transcripts_review_access: 'TRUE'
+    media: '\d+'
+  options:
+    _admin_route: TRUE
+    parameters:
+      media:
+        type: entity:media
+
+entity.media.captions_edit:
+  path: '/media/{media}/captions/{field_name}/{file}'
+  defaults:
+    _form: '\Drupal\captions_transcripts\Form\CaptionTrackEditForm'
+    _title: 'Edit caption cues'
+  requirements:
+    _captions_transcripts_review_access: 'TRUE'
+    media: '\d+'
+    field_name: '[a-z0-9_]+'
+    file: '\d+'
+  options:
+    _admin_route: TRUE
+    parameters:
+      media:
+        type: entity:media
+      file:
+        type: entity:file
+
+captions_transcripts.report:
+  path: '/admin/reports/captions'
+  defaults:
+    _controller: '\Drupal\captions_transcripts\Controller\CoverageReportController::report'
+    _title: 'Caption coverage'
+  requirements:
+    _permission: 'access media overview'
+  options:
+    _admin_route: TRUE
+
+captions_transcripts.setup:
+  path: '/admin/structure/media/manage/{media_type}/captions'
+  defaults:
+    _form: '\Drupal\captions_transcripts\Form\CaptionSetupForm'
+    _title: 'Set up captions and transcripts'
+  requirements:
+    _custom_access: '\Drupal\captions_transcripts\Form\CaptionSetupForm::access'
+  options:
+    _admin_route: TRUE
+    parameters:
+      media_type:
+        type: entity:media_type

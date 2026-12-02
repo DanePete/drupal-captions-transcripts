@@ -1,0 +1,5 @@
+entity.media.captions_review:
+  title: 'Captions'
+  route_name: entity.media.captions_review
+  base_route: entity.media.canonical
+  weight: 5

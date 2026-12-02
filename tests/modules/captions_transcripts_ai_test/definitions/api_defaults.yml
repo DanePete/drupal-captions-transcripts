@@ -1,0 +1,31 @@
+speech_to_text:
+  input:
+    description: 'Binary of the audio file.'
+    type: 'string'
+    default: ''
+    required: true
+  authentication:
+    description: 'Not used.'
+    type: 'string'
+    default: ''
+    required: false
+  configuration:
+    language:
+      label: 'Language'
+      description: 'The spoken language, ISO 639-1.'
+      type: 'string'
+      default: ''
+      required: false
+    response_format:
+      label: 'Response format'
+      description: 'The format of the transcription.'
+      type: 'string'
+      default: 'json'
+      required: false
+      constraints:
+        options:
+          - json
+          - text
+          - srt
+          - verbose_json
+          - vtt

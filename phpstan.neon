@@ -1,0 +1,22 @@
+includes:
+  # Leaves the optional drupal/ai code out when that package is absent.
+  - phpstan.optional.php
+parameters:
+  level: 8
+  fileExtensions:
+    - php
+    - module
+    - inc
+    - install
+    - theme
+    - profile
+  paths:
+    - .
+  excludePaths:
+    analyseAndScan:
+      - vendor (?)
+      - node_modules (?)
+  reportUnmatchedIgnoredErrors: false
+  ignoreErrors:
+    # new static() is a best practice in Drupal, so we cannot fix that.
+    - "#^Unsafe usage of new static#"

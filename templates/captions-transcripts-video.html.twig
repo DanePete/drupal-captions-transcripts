@@ -1,0 +1,28 @@
+{#
+/**
+ * @file
+ * Default theme implementation for a video element with text tracks.
+ *
+ * Available variables:
+ * - attributes: HTML attributes for the video element.
+ * - files: Source files. Each has:
+ *   - file: The file entity.
+ *   - source_attributes: HTML attributes for the source element.
+ * - tracks: Text tracks. Each has:
+ *   - attributes: HTML attributes for the track element.
+ *
+ * Only reviewed tracks reach this template on public pages.
+ *
+ * @see \Drupal\captions_transcripts\CaptionTrackRenderer::buildTracks()
+ *
+ * @ingroup themeable
+ */
+#}
+<video {{ attributes }}>
+  {% for file in files %}
+    <source {{ file.source_attributes }} />
+  {% endfor %}
+  {% for track in tracks %}
+    <track {{ track.attributes }} />
+  {% endfor %}
+</video>

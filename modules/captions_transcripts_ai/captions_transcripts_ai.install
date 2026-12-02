@@ -1,0 +1,18 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for Captions and Transcripts AI.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Implements hook_uninstall().
+ *
+ * Install hooks stay procedural: core does not discover them as classes.
+ */
+function captions_transcripts_ai_uninstall(): void {
+  \Drupal::keyValue('captions_transcripts_ai.jobs')->deleteAll();
+  \Drupal::queue('captions_transcripts_ai_draft')->deleteQueue();
+}
