@@ -78,6 +78,13 @@ class CaptionDrafter {
    *   When no draft could be made; the message says why.
    */
   public function draft(MediaInterface $media, ?string $langcode = NULL): FileInterface {
+    // The draft joins the latest revision, as an edit does: added to a copy
+    // of the published revision, it would put a pending draft (content
+    // moderation) out of date and sit where the Captions tab cannot see it.
+    $latest = $this->locator->latestRevision($media);
+    if ($latest instanceof MediaInterface) {
+      $media = $latest;
+    }
     $fields = $this->locator->captionFields($media);
     if ($fields === []) {
       throw new DraftException(DraftException::NO_CAPTION_FIELD, new TranslatableMarkup('This media type has no caption track field to put a draft in.'));

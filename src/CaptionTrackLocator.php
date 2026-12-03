@@ -117,17 +117,24 @@ class CaptionTrackLocator {
       ->addCacheableDependency($entity)
       ->addCacheableDependency($file);
 
-    $item = $this->findItem($entity, $field_name, $file);
-    if ($item !== NULL && $item->isReviewed()) {
-      return $entity->access('view', $account, TRUE)
-        ->andIf($entity->get($field_name)->access('view', $account, TRUE))
-        ->andIf($dependencies);
-    }
-
     // Drafts, and tracks only in a newer revision, are for reviewers.
     $review = AccessResult::allowedIfHasPermission($account, self::REVIEW_PERMISSION)
       ->andIf($entity->access('update', $account, TRUE))
       ->andIf($dependencies);
+
+    $item = $this->findItem($entity, $field_name, $file);
+    if ($item !== NULL && $item->isReviewed()) {
+      // The translation holding the track decides: each translation has its
+      // own published state, so a track of an unpublished translation must
+      // not be served to visitors of a published one. Reviewers still get
+      // it, as they get drafts.
+      $holder = $item->getEntity();
+      return $holder->access('view', $account, TRUE)
+        ->andIf($holder->get($field_name)->access('view', $account, TRUE))
+        ->andIf($dependencies)
+        ->orIf($review);
+    }
+
     if ($item === NULL && $review->isAllowed()) {
       $latest = $this->latestRevision($entity);
       $item = $latest !== NULL ? $this->findItem($latest, $field_name, $file) : NULL;
@@ -144,9 +151,10 @@ class CaptionTrackLocator {
   /**
    * Decides file entity access for files held by caption tracks.
    *
-   * Only an opinion when every track holding the file is unreviewed: then
-   * only reviewers who may edit one of the host entities get through. Other
-   * files, and reviewed tracks, are left to the file module.
+   * Only an opinion when no track holding the file is public, that is
+   * reviewed and in a translation the account may view: then only reviewers
+   * who may edit one of the host entities get through. Other files, and
+   * public tracks, are left to the file module.
    */
   public function fileAccess(FileInterface $file, string $operation, AccountInterface $account): AccessResultInterface {
     // Caption files are always text/vtt, so everything else costs nothing.
@@ -161,7 +169,18 @@ class CaptionTrackLocator {
     $result = AccessResult::neutral()->addCacheableDependency($file);
     foreach ($references as [$entity, $item]) {
       $result->addCacheableDependency($entity);
-      if ($item->isReviewed()) {
+      if (!$item->isReviewed()) {
+        continue;
+      }
+      // Core checks the default translation only. A track held by another
+      // translation is public only while that translation may be viewed.
+      $holder = $item->getEntity();
+      if (!$holder instanceof TranslatableInterface || $holder->isDefaultTranslation()) {
+        return $result;
+      }
+      $view = $holder->access('view', $account, TRUE);
+      $result = $result->inheritCacheability($view);
+      if ($view->isAllowed()) {
         return $result;
       }
     }

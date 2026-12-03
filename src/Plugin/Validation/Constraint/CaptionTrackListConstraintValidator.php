@@ -8,9 +8,6 @@ use Drupal\captions_transcripts\Plugin\Field\FieldType\CaptionTrackItem;
 use Drupal\captions_transcripts\Plugin\Field\FieldType\CaptionTrackItemList;
 use Drupal\captions_transcripts\TrackKind;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Entity\FieldableEntityInterface;
-use Drupal\Core\Entity\TranslatableInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -25,7 +22,6 @@ class CaptionTrackListConstraintValidator extends ConstraintValidator implements
 
   public function __construct(
     protected AccountInterface $currentUser,
-    protected EntityTypeManagerInterface $entityTypeManager,
   ) {}
 
   /**
@@ -34,7 +30,6 @@ class CaptionTrackListConstraintValidator extends ConstraintValidator implements
   public static function create(ContainerInterface $container): static {
     return new static(
       $container->get('current_user'),
-      $container->get('entity_type.manager'),
     );
   }
 
@@ -89,57 +84,26 @@ class CaptionTrackListConstraintValidator extends ConstraintValidator implements
   /**
    * Refuses newly reviewed tracks from users who may not review.
    *
-   * A track stays reviewed when the same file was already reviewed before
-   * this change, so such users can still edit other fields and reorder.
+   * A track stays reviewed when its file, kind and language were reviewed
+   * together before this change, so such users can still edit other fields,
+   * labels and the order of tracks.
    */
   protected function validateReviewPermission(CaptionTrackItemList $items, CaptionTrackListConstraint $constraint): void {
     if ($this->currentUser->hasPermission('review caption tracks')) {
       return;
     }
-    $already_reviewed = $this->originalReviewedFileIds($items);
+    $already_reviewed = NULL;
     foreach ($items as $delta => $item) {
       if (!$item instanceof CaptionTrackItem || $item->isEmpty() || !$item->isReviewed()) {
         continue;
       }
-      if (!in_array((string) $item->target_id, $already_reviewed, TRUE)) {
+      $already_reviewed ??= $items->savedReviewKeys();
+      if (!in_array(CaptionTrackItemList::reviewKey($item), $already_reviewed, TRUE)) {
         $this->context->buildViolation($constraint->reviewMessage)
           ->atPath($delta . '.reviewed')
           ->addViolation();
       }
     }
-  }
-
-  /**
-   * Gets the file IDs that were reviewed in the saved copy of the entity.
-   *
-   * @return list<string>
-   *   File IDs.
-   */
-  protected function originalReviewedFileIds(CaptionTrackItemList $items): array {
-    $entity = $items->getEntity();
-    if ($entity->isNew()) {
-      return [];
-    }
-    $original = $this->entityTypeManager->getStorage($entity->getEntityTypeId())->loadUnchanged($entity->id());
-    if (!$original instanceof FieldableEntityInterface) {
-      return [];
-    }
-    $langcode = $items->getLangcode();
-    if ($original instanceof TranslatableInterface && $original->hasTranslation($langcode)) {
-      $original = $original->getTranslation($langcode);
-    }
-    $field_name = $items->getFieldDefinition()->getName();
-    if (!$original->hasField($field_name)) {
-      return [];
-    }
-    $ids = [];
-    $original_items = $original->get($field_name);
-    if ($original_items instanceof CaptionTrackItemList) {
-      foreach ($original_items->getTracks() as $track) {
-        $ids[] = (string) $track->target_id;
-      }
-    }
-    return $ids;
   }
 
   /**

@@ -233,10 +233,9 @@ class CaptionTrackEditForm extends FormBase {
     if (!$media instanceof MediaInterface || !$old_file instanceof FileInterface) {
       return;
     }
-    $item = $this->locator->findItem($media, $target['field'], $old_file);
-    if ($item === NULL && ($latest = $this->locator->latestRevision($media))) {
-      $item = $this->locator->findItem($latest, $target['field'], $old_file);
-    }
+    // The latest revision, as on the screen: saving a copy of the published
+    // revision would put a pending draft's changes out of date.
+    $item = $this->locator->findItem($this->locator->latestRevision($media) ?? $media, $target['field'], $old_file);
     if ($item === NULL) {
       $this->messenger()->addError($this->t('That track is no longer on this media item.'));
       return;
@@ -271,6 +270,7 @@ class CaptionTrackEditForm extends FormBase {
       }
       $host->save();
       $this->messenger()->addStatus(match (TRUE) {
+        !$host->isDefaultRevision() => CaptionReviewForm::pendingDraftMessage($label),
         $reviewed && $was_reviewed => $this->t('Saved %track. It was already reviewed, so visitors see your changes now.', ['%track' => $label]),
         $reviewed => $this->t('Saved %track. It is available to visitors.', ['%track' => $label]),
         default => $this->t('Saved %track. It stays hidden from visitors until it is reviewed.', ['%track' => $label]),

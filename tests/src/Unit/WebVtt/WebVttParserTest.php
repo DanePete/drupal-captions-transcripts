@@ -382,4 +382,39 @@ final class WebVttParserTest extends TestCase {
     $this->assertLessThan(16 * 1024 * 1024, $added, sprintf('Parsing added %.1f MB of memory.', $added / 1048576));
   }
 
+  /**
+   * An arrow in a comment is a warning, as browsers lose nothing shown.
+   *
+   * The authoring rules forbid "-->" in a NOTE block. Browsers read such a
+   * line as a failed timing line and skip the rest of its block, which is
+   * comment text too. A NOTE line over a broken timing line is different:
+   * that is a cue browsers drop, so it stays an error.
+   */
+  public function testArrowInComment(): void {
+    foreach ([
+      "WEBVTT\n\nNOTE converted from SRT --> VTT\n\n00:01.000 --> 00:02.000\nHello\n" => ['3:note_contains_arrow'],
+      "WEBVTT\n\nNOTE\nconverted 00:01 --> 00:02 by a tool\n\n00:01.000 --> 00:02.000\nHello\n" => ['4:note_contains_arrow'],
+      "WEBVTT\n\nNOTE\nfirst line\nsee --> here\nand more\n\n00:01.000 --> 00:02.000\nHello\n" => ['5:note_contains_arrow'],
+      "WEBVTT\n\nNOTE\nfirst --> line\nsee --> here\n\n00:01.000 --> 00:02.000\nHello\n" => [
+        '4:note_contains_arrow',
+        '5:note_contains_arrow',
+      ],
+      // A timing line right after a comment is still a cue.
+      "WEBVTT\n\nNOTE\nabout this\n00:01.000 --> 00:02.000\nHello\n" => ['5:missing_blank_line'],
+    ] as $data => $codes) {
+      $result = $this->parse($data);
+      $this->assertSame($codes, $this->codes($result), $data);
+      $this->assertTrue($result->isValid(), $data);
+      $this->assertCount(1, $result->cues, $data);
+      $this->assertSame('Hello', $result->cues[0]->text, $data);
+    }
+
+    $result = $this->parse("WEBVTT\n\nNOTE\n00:00:01,000 --> 00:00:02,000\nHello\n\n00:03.000 --> 00:04.000\nThere\n");
+    $this->assertSame(['4:timing_comma_decimal'], $this->codes($result));
+    // An arrow in cue text is still an error: the words after it are lost.
+    $result = $this->parse("WEBVTT\n\nNOTE\n00:01.000 --> 00:02.000\nHello\nwhat --> now\n");
+    $this->assertSame('NOTE', $result->cues[0]->id);
+    $this->assertSame(['6:timing_malformed'], $this->codes($result));
+  }
+
 }

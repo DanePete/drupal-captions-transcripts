@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Drupal\captions_transcripts\Plugin\Field\FieldWidget;
 
 use Drupal\captions_transcripts\CaptionFileLoader;
+use Drupal\captions_transcripts\Plugin\Field\FieldType\CaptionTrackItem;
+use Drupal\captions_transcripts\Plugin\Field\FieldType\CaptionTrackItemList;
 use Drupal\captions_transcripts\ProblemFormatter;
 use Drupal\captions_transcripts\TrackKind;
 use Drupal\Core\Field\Attribute\FieldWidget;
@@ -225,7 +227,7 @@ class CaptionTrackWidget extends FileWidget {
         '#type' => 'item',
         '#title' => new TranslatableMarkup('Review'),
         '#markup' => $reviewed
-          ? new TranslatableMarkup('Reviewed. Visitors can use this track.')
+          ? new TranslatableMarkup('Reviewed. Visitors can use this track. Changing its kind or language sends it back for review.')
           : new TranslatableMarkup('Not reviewed. Visitors will not get this track until someone with permission reviews it.'),
         '#weight' => -10,
       ];
@@ -239,6 +241,37 @@ class CaptionTrackWidget extends FileWidget {
     }
 
     return parent::process($element, $form_state, $form);
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * A reviewed track whose kind or language an editor without the review
+   * permission changes goes back for review, rather than failing validation
+   * on a checkbox that editor cannot see. The list constraint still refuses
+   * such a change from any other save path.
+   *
+   * @param \Drupal\Core\Field\FieldItemListInterface<\Drupal\Core\Field\FieldItemInterface> $items
+   *   The items.
+   * @param array<string, mixed> $form
+   *   The form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
+   */
+  public function extractFormValues(FieldItemListInterface $items, array $form, FormStateInterface $form_state): void {
+    parent::extractFormValues($items, $form, $form_state);
+    if (!$items instanceof CaptionTrackItemList || $this->currentUser->hasPermission('review caption tracks')) {
+      return;
+    }
+    $saved = NULL;
+    foreach ($items as $item) {
+      if ($item instanceof CaptionTrackItem && !$item->isEmpty() && $item->isReviewed()) {
+        $saved ??= $items->savedReviewKeys();
+        if (!in_array(CaptionTrackItemList::reviewKey($item), $saved, TRUE)) {
+          $item->set('reviewed', FALSE);
+        }
+      }
+    }
   }
 
   /**

@@ -356,12 +356,11 @@ class CaptionReviewForm extends FormBase {
     if (!$file instanceof FileInterface) {
       return;
     }
-    $host = $media;
-    $item = $this->locator->findItem($media, $target['field'], $file);
-    if ($item === NULL && ($latest = $this->locator->latestRevision($media)) instanceof MediaInterface) {
-      $host = $latest;
-      $item = $this->locator->findItem($latest, $target['field'], $file);
-    }
+    // The latest revision, as on the screen: saving a copy of the published
+    // revision would put a pending draft's changes out of date.
+    $latest = $this->locator->latestRevision($media);
+    $host = $latest instanceof MediaInterface ? $latest : $media;
+    $item = $this->locator->findItem($host, $target['field'], $file);
     if ($item === NULL) {
       $this->messenger()->addError($this->t('That track is no longer on this media item.'));
       return;
@@ -382,9 +381,23 @@ class CaptionReviewForm extends FormBase {
       : $this->t('Caption track %track marked as waiting for review.', ['%track' => $label]);
     $this->saveWithRevision($host, (string) $message);
 
+    if (!$host->isDefaultRevision()) {
+      $this->messenger()->addStatus(static::pendingDraftMessage($label));
+      return;
+    }
     $this->messenger()->addStatus($target['reviewed']
       ? $this->t('%track is now available to visitors.', ['%track' => $label])
       : $this->t('%track is hidden from visitors until it is reviewed again.', ['%track' => $label]));
+  }
+
+  /**
+   * Gets the message for a change saved in a pending draft.
+   *
+   * Under content moderation the change waits with the rest of the draft,
+   * so telling the reviewer that visitors now see it would be wrong.
+   */
+  public static function pendingDraftMessage(string $label): TranslatableMarkup {
+    return new TranslatableMarkup('Saved %track in the latest draft of this media item. Visitors keep the published version until that draft is published.', ['%track' => $label]);
   }
 
   /**

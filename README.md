@@ -165,6 +165,9 @@ default* for at most one captions or subtitles track.
 draft from the player's captions menu. Use *Edit cues* to correct text or
 timing; the editor refuses changes browsers would drop cues for. Then *Mark as
 reviewed*. A track with errors cannot be marked reviewed until it is fixed.
+Like the edit form, the tab works on the latest revision: under content
+moderation, changes made there join the pending draft and reach visitors when
+it is published.
 
 **Drafting with AI.** On the *Captions* tab, choose *Draft now* (a progress
 page while the provider works) or *Draft at the next cron run*. The draft is a
@@ -273,13 +276,16 @@ Constraints check each track (allowed kind, BCP 47 language, label length) and
 the list (one default per HTML default group, no two tracks a player could not
 tell apart). Marking a track reviewed needs the permission, checked in a
 constraint so it holds for the form, JSON:API and REST alike: a track stays
-reviewed only while its file is the one that was reviewed.
+reviewed only while its file, kind and language are the ones that were
+reviewed. On the media form, an editor without the permission who changes a
+reviewed track's kind or language sends it back for review.
 
 **Access** is decided in one place, `CaptionTrackLocator`, used by the track
 route, by `hook_file_access()` (which also covers private file downloads,
-JSON:API and REST) and by the review screens. Reviewed tracks follow the host
-entity's view access and the caption field's view access; drafts need the
-review permission and edit access to the host. The track route serves only
+JSON:API and REST) and by the review screens. Reviewed tracks follow the view
+access of the translation that holds them (each translation is published on
+its own) and the caption field's view access; drafts need the review
+permission and edit access to the host. The track route serves only
 files that really are tracks of that field and entity, checks the content
 still starts with the WebVTT signature, and sends
 `Content-Type: text/vtt; charset=utf-8`, `X-Content-Type-Options: nosniff` and
@@ -296,9 +302,10 @@ template maps those onto fixed elements and escapes all text, so cue text can
 never inject markup, attributes or scripts. `transcript.js` adds the toggle and
 player links; nothing depends on it. Each cue is its own element so the
 player can mark the words being spoken; above 10,000 cues (around eight hours of
-typical captions) each paragraph's cues are joined into one element of plain
-text instead, which keeps the largest file the parser accepts to about 300 KB
-of HTML and under 80 MB of memory rather than 17 MB and over 300 MB. The
+typical captions), or 50,000 pieces of cue formatting, each paragraph's cues
+are joined into one element of plain text instead, which keeps the largest
+file the parser accepts to about 300 KB of HTML and under 80 MB of memory
+rather than 17 MB and over 300 MB. The
 stylesheet and the script are separate libraries, and the script loads only
 when the transcript is collapsible or
 links to the player. Nothing needs the stylesheet either: without it the
@@ -318,8 +325,9 @@ options its model declares (WebVTT, then verbose JSON segments, then SRT, plus
 the language), calls it through the AI module's provider proxy so the AI
 module's events, logging and guardrails apply, converts the answer with
 `TranscriptionConverter`, lets `CaptionDraftEvent` subscribers adjust it,
-validates it, and saves it as an unreviewed track (in a new revision where
-the media type creates revisions). Long segments are split to the configured
+validates it, and saves it as an unreviewed track on the latest revision (in
+a new revision where the media type creates revisions), so a pending draft is
+kept. Long segments are split to the configured
 line limits, at word timings when the provider gives them. `DraftRunner`
 keeps each media item's last request state in key-value storage for the
 review screen; the queue worker suspends the queue when the provider rate
@@ -357,9 +365,9 @@ write times with a period (`00:00:01.000`). `drush
 captions-transcripts:validate` prints the same report for a local file.
 
 **The transcript marks whole paragraphs, not single captions, during
-playback.** The track has more than 10,000 cues, so each paragraph's cues are
-joined to keep the page small; italics and other cue formatting are left out
-for the same reason.
+playback.** The track has more than 10,000 cues, or more than 50,000 pieces
+of formatting, so each paragraph's cues are joined to keep the page small;
+italics and other cue formatting are left out for the same reason.
 
 **A transcript is missing.** It is built from a reviewed captions or subtitles
 track; descriptions and chapters alone make none.

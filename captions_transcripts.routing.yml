@@ -27,8 +27,11 @@ entity.media.captions_review:
   options:
     _admin_route: TRUE
     parameters:
+      # The latest revision, as core's edit form loads it, so tracks in a
+      # pending draft (content moderation) can be reviewed.
       media:
         type: entity:media
+        load_latest_revision: TRUE
 
 entity.media.captions_edit:
   path: '/media/{media}/captions/{field_name}/{file}'
@@ -45,6 +48,7 @@ entity.media.captions_edit:
     parameters:
       media:
         type: entity:media
+        load_latest_revision: TRUE
       file:
         type: entity:file
 

@@ -128,6 +128,40 @@ final class WidgetTest extends CaptionsBrowserTestBase {
   }
 
   /**
+   * An editor who changes a reviewed track's language sends it for review.
+   *
+   * The reviewer approved English captions; the same file offered as
+   * Spanish subtitles is not what they approved. A new label is fine.
+   */
+  public function testEditorChangesReviewedTrack(): void {
+    $file = $this->createVttFile(static::captionsVtt(), 'acme-en.vtt', 'private');
+    $media = $this->createCaptionedMedia($this->videoType, [static::track($file, 'captions', 'en', TRUE)]);
+    $this->drupalLogin($this->drupalCreateUser([
+      'update any media',
+      'view media',
+      'access content',
+    ]));
+
+    $this->drupalGet('media/' . $media->id() . '/edit');
+    $session = $this->assertSession();
+    $session->pageTextContains('Changing its kind or language sends it back for review.');
+    $this->submitForm(['field_captions[0][label]' => 'English (Acme)'], 'Save');
+    $session->pageTextContains('has been updated.');
+    $this->assertTrue($this->firstTrack($this->loadMedia($media->id()))->isReviewed());
+
+    $this->drupalGet('media/' . $media->id() . '/edit');
+    $this->submitForm([
+      'field_captions[0][kind]' => 'subtitles',
+      'field_captions[0][srclang]' => 'es',
+    ], 'Save');
+    $session->pageTextNotContains('You do not have permission to mark caption tracks as reviewed.');
+    $session->pageTextContains('has been updated.');
+    $track = $this->firstTrack($this->loadMedia($media->id()));
+    $this->assertSame('es', $track->get('srclang')->getValue());
+    $this->assertFalse($track->isReviewed());
+  }
+
+  /**
    * Broken files are refused with the lines to fix; warnings are listed.
    */
   public function testValidationMessages(): void {

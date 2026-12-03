@@ -43,6 +43,16 @@ final class TranscriptBuilder {
   public const JOIN_CUES_ABOVE = 10000;
 
   /**
+   * Above this many formatting nodes in all, cues are joined in the same way.
+   *
+   * A cue may hold up to 10,000 pieces of text and tags, so a 4 MB file of
+   * a hundred such cues has no errors yet would keep a million nested
+   * arrays: 400 MB. Real captions use one to three nodes a cue, so 50,000
+   * (about 20 MB) leaves room for eight hours of formatted captions.
+   */
+  public const JOIN_NODES_ABOVE = 50000;
+
+  /**
    * Builds a transcript.
    *
    * @param list<\Drupal\captions_transcripts\WebVtt\Cue> $spoken
@@ -61,7 +71,8 @@ final class TranscriptBuilder {
    *   one level deeper each, down to 6.
    * @param int $join_cues_above
    *   Above this many spoken cues, the cues of each paragraph are joined
-   *   into one cue of plain text.
+   *   into one cue of plain text. They are also joined, whatever the count,
+   *   above JOIN_NODES_ABOVE nodes of formatting.
    *
    * @return array{sections: list<array{chapter: array{title: string, level: int, start: string}|null, paragraphs: list<array<string, mixed>>}>, cue_count: int, joined: bool}
    *   The transcript.
@@ -69,9 +80,18 @@ final class TranscriptBuilder {
   public function build(array $spoken, array $descriptions = [], array $chapters = [], ?string $language = NULL, int $paragraph_gap = 2000, int $chapter_level = 3, int $join_cues_above = self::JOIN_CUES_ABOVE): array {
     $parser = new CueTextParser();
     $join = count($spoken) > $join_cues_above;
+    $kept = 0;
     $entries = [];
     foreach ($spoken as $cue) {
       foreach ($this->utterances($parser, $cue, $language) as $utterance) {
+        if (!$join) {
+          $kept += $this->countNodes($utterance['nodes']);
+          if ($kept > self::JOIN_NODES_ABOVE) {
+            // Start again joined, before the formatting costs more memory.
+            $entries = [];
+            return $this->build($spoken, $descriptions, $chapters, $language, $paragraph_gap, $chapter_level, -1);
+          }
+        }
         if ($join) {
           // Only the text is kept, as a string: per entry, a nested node
           // array costs more memory than the words in it.
@@ -84,15 +104,24 @@ final class TranscriptBuilder {
     foreach ($descriptions as $cue) {
       $root = $parser->parse($cue->text, $language, $cue->start, $cue->end)->root;
       $nodes = $this->nodes($root);
-      if (trim($this->plainText($nodes)) === '') {
+      $text = trim($this->plainText($nodes));
+      if ($text === '') {
         continue;
+      }
+      if (!$join) {
+        $kept += $this->countNodes($nodes);
+        if ($kept > self::JOIN_NODES_ABOVE) {
+          $entries = [];
+          return $this->build($spoken, $descriptions, $chapters, $language, $paragraph_gap, $chapter_level, -1);
+        }
       }
       $entries[] = [
         'type' => 'description',
         'start' => $cue->start,
         'end' => $cue->end,
         'speaker' => NULL,
-        'nodes' => $nodes,
+        'nodes' => $join ? NULL : $nodes,
+        'text' => $text,
       ];
     }
     // Descriptions go before speech that starts at the same moment, since
@@ -157,7 +186,7 @@ final class TranscriptBuilder {
       if ($entry['speaker'] !== NULL) {
         $speaker = $entry['speaker'];
       }
-      $length += mb_strlen($entry['nodes'] === NULL ? $entry['text'] : $this->plainText($entry['nodes']));
+      $length += mb_strlen($entry['nodes'] === NULL ? ($entry['text'] ?? '') : $this->plainText($entry['nodes']));
       $last_end = max($last_end, $entry['end']);
     }
     $this->closeParagraph($section, $paragraph);
@@ -228,7 +257,9 @@ final class TranscriptBuilder {
       }
       $holder = new CueNode(NodeType::Root);
       $holder->children = [$child];
-      $current['nodes'] = array_merge($current['nodes'], $this->nodes($holder));
+      // Appended in place: merging into a new array for each child makes a
+      // cue of thousands of nodes cost the square of that.
+      array_push($current['nodes'], ...$this->nodes($holder));
     }
     $utterances[] = $current;
 
@@ -295,6 +326,22 @@ final class TranscriptBuilder {
       }
     }
     return $output;
+  }
+
+  /**
+   * Counts nodes, children included.
+   *
+   * @param list<array<string, mixed>> $nodes
+   *   Nodes from nodes().
+   */
+  private function countNodes(array $nodes): int {
+    $count = count($nodes);
+    foreach ($nodes as $node) {
+      if (isset($node['children'])) {
+        $count += $this->countNodes($node['children']);
+      }
+    }
+    return $count;
   }
 
   /**

@@ -58,6 +58,7 @@ enum ProblemCode: string {
   case NonCanonicalTimestamp = 'non_canonical_timestamp';
   case ChapterMarkup = 'chapter_markup';
   case ChaptersNotNested = 'chapters_not_nested';
+  case NoteContainsArrow = 'note_contains_arrow';
 
   /**
    * Gets the severity of this problem.

@@ -220,6 +220,40 @@ final class CaptionTrackFieldTest extends CaptionsKernelTestBase {
   }
 
   /**
+   * A reviewed track's kind and language were reviewed with its file.
+   *
+   * Spanish subtitles relabeled as English, or captions turned into
+   * descriptions or chapters, are not what the reviewer approved: they reach
+   * other visitors, other transcripts and other parts of the page.
+   */
+  public function testReviewedTrackKeepsItsKindAndLanguage(): void {
+    $file = $this->createVttFile(static::captionsVtt());
+    $editor = $this->createUser(['access content', 'update any media', 'view media']);
+    $this->setUpReviewer();
+    $media = $this->media([static::track($file, 'captions', 'en', TRUE, 'English')]);
+    $media->save();
+
+    $this->setCurrentUser($editor);
+    $violation = 'field_captions.0.reviewed: You do not have permission to mark caption tracks as reviewed.';
+    foreach (['srclang' => 'es', 'kind' => 'descriptions'] as $property => $value) {
+      $media = $this->loadMedia($media->id());
+      $this->firstTrack($media)->set($property, $value);
+      $this->assertSame([$violation], $this->violations($media), $property);
+      // Unreviewed, the change is the editor's to make.
+      $this->firstTrack($media)->set('reviewed', FALSE);
+      $this->assertSame([], $this->violations($media), $property);
+    }
+
+    // The label, the default flag and the language tag's case are not part
+    // of what was reviewed.
+    $media = $this->loadMedia($media->id());
+    $this->firstTrack($media)->set('label', 'English (US)');
+    $this->firstTrack($media)->set('is_default', TRUE);
+    $this->firstTrack($media)->set('srclang', 'EN');
+    $this->assertSame([], $this->violations($media));
+  }
+
+  /**
    * Sample values are valid tracks, for devel generate and tests.
    */
   public function testSampleValue(): void {

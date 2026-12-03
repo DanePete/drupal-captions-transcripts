@@ -192,4 +192,50 @@ final class TranscriptBuilderTest extends TestCase {
     $this->assertLessThan(48 * 1024 * 1024, $added, sprintf('Building added %.1f MB of memory.', $added / 1048576));
   }
 
+  /**
+   * Heavy formatting falls back to plain text, in bounded memory and time.
+   *
+   * The parser accepts a cue of up to 10,000 pieces, and a 4 MB file of a
+   * hundred such cues has no errors. Kept as formatted nodes that is a
+   * million arrays: 400 MB and twenty seconds to build, far past PHP's
+   * usual memory limit, on a public page. Joined as plain text, as files of
+   * more than 10,000 cues are, it is a few megabytes.
+   */
+  public function testHeavyFormatting(): void {
+    $text = str_repeat('a<i></i>', 4900);
+    $vtt = "WEBVTT\n\n";
+    for ($i = 0; $i < 100; $i++) {
+      $vtt .= sprintf("%02d:%02d.000 --> %02d:%02d.500\n%s\n\n", intdiv($i, 60), $i % 60, intdiv($i, 60), $i % 60, $text);
+    }
+    $cues = $this->cues($vtt);
+    memory_reset_peak_usage();
+    $before = memory_get_peak_usage();
+    $transcript = (new TranscriptBuilder())->build($cues);
+    $added = memory_get_peak_usage() - $before;
+    $this->assertLessThan(48 * 1024 * 1024, $added, sprintf('Building added %.1f MB of memory.', $added / 1048576));
+    $this->assertTrue($transcript['joined']);
+    $this->assertSame(100, $transcript['cue_count']);
+    // Every word is still there.
+    $this->assertSame(100 * 4900, substr_count((new TranscriptBuilder())->toPlainText($transcript), 'a'));
+  }
+
+  /**
+   * Description tracks are bounded the same way.
+   */
+  public function testHeavyFormattingInDescriptions(): void {
+    $spoken = $this->cues("WEBVTT\n\n00:00.000 --> 00:01.000\nHello.\n");
+    $text = str_repeat('a<b></b>', 4900);
+    $vtt = "WEBVTT\n\n";
+    for ($i = 0; $i < 100; $i++) {
+      $vtt .= sprintf("%02d:%02d.000 --> %02d:%02d.500\n%s\n\n", intdiv($i, 60), $i % 60, intdiv($i, 60), $i % 60, $text);
+    }
+    $descriptions = $this->cues($vtt);
+    memory_reset_peak_usage();
+    $before = memory_get_peak_usage();
+    $transcript = (new TranscriptBuilder())->build($spoken, $descriptions);
+    $added = memory_get_peak_usage() - $before;
+    $this->assertLessThan(48 * 1024 * 1024, $added, sprintf('Building added %.1f MB of memory.', $added / 1048576));
+    $this->assertTrue($transcript['joined']);
+  }
+
 }

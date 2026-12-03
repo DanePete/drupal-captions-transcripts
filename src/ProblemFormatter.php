@@ -84,6 +84,7 @@ final class ProblemFormatter {
       ProblemCode::InvalidRegionSetting => $this->t('Line @line: the region setting %name has a value browsers ignore (%value).', $args),
       ProblemCode::NonCanonicalTimestamp => $this->t('Line @line: browsers accept this timing line, but the standard form has two-digit hours (if any) and a space on each side of the arrow.', $args),
       ProblemCode::ChapterMarkup => $this->t('Line @line: chapter titles should be plain text; browsers drop the markup.', $args),
+      ProblemCode::NoteContainsArrow => $this->t('Line @line: %text contains "--&gt;", which a comment (NOTE) may not contain. Browsers end the comment there and ignore the rest of its lines.', $args),
       ProblemCode::ChaptersNotNested => $this->t('Line @line: this chapter overlaps the chapter at line @other without sitting inside it.', $args),
     };
   }

@@ -64,6 +64,11 @@ final class WebVttParser {
   private bool $arrowBreak = FALSE;
 
   /**
+   * Whether that block was a comment, so the next one is the comment's rest.
+   */
+  private bool $noteBreak = FALSE;
+
+  /**
    * The latest cue start seen, in milliseconds.
    */
   private ?int $latestStart = NULL;
@@ -189,6 +194,7 @@ final class WebVttParser {
     $this->index = 0;
     $this->seenCue = FALSE;
     $this->arrowBreak = FALSE;
+    $this->noteBreak = FALSE;
     $this->latestStart = NULL;
     $this->problems = [];
     $this->counts = ['error' => 0, 'warning' => 0];
@@ -262,6 +268,9 @@ final class WebVttParser {
     $region = FALSE;
     $after_arrow_break = $this->arrowBreak;
     $this->arrowBreak = FALSE;
+    // A comment, or the rest of one that an arrow split off.
+    $in_note = $after_arrow_break && $this->noteBreak;
+    $this->noteBreak = FALSE;
 
     while ($this->index < $count) {
       $line_number = $this->index + 1;
@@ -269,18 +278,23 @@ final class WebVttParser {
       $line_count++;
       $seen_eof = $this->index === $count - 1;
       $this->index++;
+      if ($line_count === 1 && preg_match('/^NOTE(?:[ \t]|$)/', $line)) {
+        $in_note = TRUE;
+      }
 
       if (str_contains($line, '-->')) {
         if ($line_count === 1 || ($line_count === 2 && !$seen_arrow)) {
           $seen_arrow = TRUE;
           $previous = $this->index;
-          $cue = $this->collectTimings($line, $line_number, $buffer, $after_arrow_break);
+          $cue = $this->collectTimings($line, $line_number, $buffer, $after_arrow_break, $in_note);
           if ($cue === NULL) {
             $timing_failed = TRUE;
           }
           else {
             $buffer = '';
             $this->seenCue = TRUE;
+            // A timing line under "NOTE" makes a cue with that identifier.
+            $in_note = FALSE;
           }
         }
         else {
@@ -288,6 +302,7 @@ final class WebVttParser {
           // timing after a missing blank line, or "-->" inside cue text.
           $this->index = $previous;
           $this->arrowBreak = TRUE;
+          $this->noteBreak = $in_note;
           break;
         }
       }
@@ -347,7 +362,7 @@ final class WebVttParser {
    * @return array{id: string, start: int, end: int, settings: array<string, string>, line: int}|null
    *   The cue so far, or NULL when the line is not a timing line.
    */
-  private function collectTimings(string $line, int $line_number, string $id, bool $after_arrow_break): ?array {
+  private function collectTimings(string $line, int $line_number, string $id, bool $after_arrow_break, bool $in_note = FALSE): ?array {
     $position = 0;
     $canonical = TRUE;
     $start_canonical = TRUE;
@@ -383,6 +398,13 @@ final class WebVttParser {
       }
     }
     if ($start === NULL) {
+      // Comment text with an arrow in it: browsers read the line as a
+      // failed timing line and skip the rest of the block, which is comment
+      // text too, so nothing shown is lost. A line that starts like a time
+      // is a cue whose timing is broken, which is.
+      if ($in_note && !preg_match('/^[\t\n\f\r ]*[0-9]/', $line)) {
+        $failure = ProblemCode::NoteContainsArrow;
+      }
       $this->addProblem($failure ?? ProblemCode::TimingMalformed, $line_number, [
         'text' => $this->shorten($line),
         'context' => $after_arrow_break ? 'text' : 'timing',

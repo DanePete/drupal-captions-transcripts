@@ -355,6 +355,40 @@ final class CaptionDrafterTest extends CaptionsKernelTestBase {
   }
 
   /**
+   * A draft joins a pending revision rather than replacing it.
+   *
+   * Under content moderation an editor's changes wait in a revision newer
+   * than the published one; saving a copy of the published revision with the
+   * draft added would put those changes out of date, and leave the draft
+   * where the Captions tab, which shows the latest revision, cannot see it.
+   */
+  public function testDraftJoinsPendingRevision(): void {
+    $this->videoType->setNewRevision(TRUE);
+    $this->videoType->save();
+    $media = $this->video();
+    $storage = \Drupal::entityTypeManager()->getStorage('media');
+    $pending = $storage->createRevision($this->loadMedia($media->id()), FALSE);
+    $pending->setName('Acme rocket tour, second cut');
+    $pending->save();
+
+    $this->assertSame(DraftJobStore::DONE, \Drupal::service(DraftRunner::class)->run((string) $media->id(), 'en')['status']);
+
+    $storage->resetCache();
+    $latest_id = $storage->getLatestRevisionId((string) $media->id());
+    $this->assertNotNull($latest_id);
+    $latest = $storage->loadRevision($latest_id);
+    $this->assertInstanceOf(MediaInterface::class, $latest);
+    $this->assertFalse($latest->isDefaultRevision());
+    $this->assertSame('Acme rocket tour, second cut', $latest->getName());
+    $this->assertCount(1, $latest->get('field_captions'));
+    $this->assertFalse($this->firstTrack($latest)->isReviewed());
+    // The published revision is left as it was.
+    $published = $this->loadMedia($media->id());
+    $this->assertSame('Acme rocket tour', $published->getName());
+    $this->assertTrue($published->get('field_captions')->isEmpty());
+  }
+
+  /**
    * Reviewed captions without a label leave no room for a draft beside them.
    *
    * Two unlabeled captions tracks in one language cannot be told apart, so
