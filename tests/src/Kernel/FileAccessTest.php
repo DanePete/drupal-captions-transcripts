@@ -73,12 +73,11 @@ final class FileAccessTest extends CaptionsKernelTestBase {
   }
 
   /**
-   * A draft that exists only in a forward revision is not reachable by file.
+   * A draft that exists only in a forward revision is only for reviewers.
    *
-   * Core finds no reference to the file from the default revision and refuses
-   * the download to everyone, so this module has no opinion to add; reviewers
-   * reach such a draft through the track route and the review screen, which
-   * look at the latest revision.
+   * Since Drupal 11.4 core finds files referenced by revisions other than the
+   * default one and lets anyone who may view that revision download them, so
+   * the review gate has to look at those revisions too.
    */
   public function testDraftInForwardRevision(): void {
     $reviewed = $this->createVttFile(static::captionsVtt(), 'reviewed.vtt', 'private');
@@ -92,10 +91,57 @@ final class FileAccessTest extends CaptionsKernelTestBase {
 
     $viewer = $this->createUser(['access content', 'view media']);
     $editor = $this->createUser(['access content', 'view media', 'update any media']);
+    $revision_viewer = $this->createUser(['access content', 'view media', 'view all media revisions']);
+    // Reviewers are left to core, which wants the revision permission here.
+    $reviewer = $this->createUser([
+      'access content',
+      'view media',
+      'view all media revisions',
+      'update any media',
+      'review caption tracks',
+    ]);
     foreach (['view', 'download'] as $operation) {
       $this->assertFalse($pending->access($operation, $viewer), "$operation by a viewer");
       $this->assertFalse($pending->access($operation, $editor), "$operation by an editor");
+      $this->assertFalse($pending->access($operation, $revision_viewer), "$operation by someone who may view revisions");
+      $this->assertTrue($pending->access($operation, $reviewer), "$operation by a reviewer");
     }
+  }
+
+  /**
+   * A draft removed from the media stays private in the revisions keeping it.
+   *
+   * A rejected draft, or the first version of one whose cues were edited,
+   * is kept by the earlier revision that held it.
+   */
+  public function testDraftInEarlierRevision(): void {
+    $draft = $this->createVttFile(static::captionsVtt(), 'rejected.vtt', 'private');
+    $media = $this->createCaptionedMedia($this->videoType, [static::track($draft, reviewed: FALSE)]);
+    $media->get('field_captions')->setValue([]);
+    $media->setNewRevision(TRUE);
+    $media->save();
+    $this->assertTrue($this->loadMedia($media->id())->get('field_captions')->isEmpty());
+
+    $revision_viewer = $this->createUser(['access content', 'view media', 'view all media revisions']);
+    $reviewer = $this->createUser([
+      'access content',
+      'view media',
+      'view all media revisions',
+      'update any media',
+      'review caption tracks',
+    ]);
+    foreach (['view', 'download'] as $operation) {
+      $this->assertFalse($draft->access($operation, $revision_viewer), "$operation by someone who may view revisions");
+      $this->assertTrue($draft->access($operation, $reviewer), "$operation by a reviewer");
+    }
+
+    // A track that was reviewed in that revision follows core's rules.
+    $reviewed = $this->createVttFile(static::captionsVtt(), 'retired.vtt', 'private');
+    $other = $this->createCaptionedMedia($this->videoType, [static::track($reviewed)]);
+    $other->get('field_captions')->setValue([]);
+    $other->setNewRevision(TRUE);
+    $other->save();
+    $this->assertTrue($reviewed->access('download', $revision_viewer));
   }
 
   /**

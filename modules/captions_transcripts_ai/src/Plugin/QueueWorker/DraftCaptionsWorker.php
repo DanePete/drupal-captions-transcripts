@@ -70,7 +70,7 @@ final class DraftCaptionsWorker extends QueueWorkerBase implements ContainerFact
     if (!is_array($data) || !isset($data['media_id'])) {
       return;
     }
-    $result = $this->runner->run($data['media_id'], (string) ($data['langcode'] ?? ''));
+    $result = $this->runner->run($data['media_id'], (string) ($data['langcode'] ?? ''), TRUE);
     if ($result['status'] === DraftRunner::RETRY) {
       throw new SuspendQueueException($result['message']);
     }

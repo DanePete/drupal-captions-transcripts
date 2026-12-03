@@ -86,14 +86,16 @@ class CaptionDrafter {
     $langcode = $this->language($media, $langcode);
     // Each draft is a paid provider call, and a second unlabeled captions
     // track in the same language would stop the media form from saving, so
-    // the first draft has to be reviewed or removed before another is made.
+    // the first draft has to be reviewed or removed before another is made,
+    // and reviewed captions need a label before a draft can sit beside them.
     foreach ($media->get($field_name) as $existing) {
       if ($existing instanceof CaptionTrackItem
-        && !$existing->isReviewed()
         && $existing->getKind() === TrackKind::Captions
         && strtolower(trim((string) $existing->get('srclang')->getValue())) === strtolower($langcode)
         && trim((string) $existing->get('label')->getValue()) === '') {
-        throw new DraftException(DraftException::DRAFT_EXISTS, new TranslatableMarkup('A draft in this language is already waiting for review. Review it, or remove it from the media item, before drafting again.'));
+        throw new DraftException(DraftException::DRAFT_EXISTS, $existing->isReviewed()
+          ? new TranslatableMarkup('This media item already has captions in this language with no label. Give them a label on the media form, or remove them, before drafting again.')
+          : new TranslatableMarkup('A draft in this language is already waiting for review. Review it, or remove it from the media item, before drafting again.'));
       }
     }
     $audio = $this->audioFile($media);
@@ -278,13 +280,21 @@ class CaptionDrafter {
 
   /**
    * Puts a note at the top of the draft saying how it was made.
+   *
+   * The note goes after the header: lines right under WEBVTT (such as
+   * "Kind: captions") belong to it, and below a note they would be text
+   * outside any cue. A timing line ends the header too.
    */
   protected function addNote(string $vtt, string $source): string {
     $vtt = str_replace(["\r\n", "\r"], "\n", $vtt);
     $note = 'NOTE' . "\n" . 'Draft made by speech recognition (' . str_replace('-->', '->', $source) . ') on '
       . gmdate('Y-m-d', $this->time->getRequestTime()) . '. Check it against the media before marking it reviewed.';
-    $lines = explode("\n", $vtt, 2);
-    return $lines[0] . "\n\n" . $note . "\n\n" . ltrim($lines[1] ?? '', "\n");
+    $lines = explode("\n", $vtt);
+    $header = [array_shift($lines)];
+    while ($lines !== [] && $lines[0] !== '' && !str_contains($lines[0], '-->')) {
+      $header[] = array_shift($lines);
+    }
+    return implode("\n", $header) . "\n\n" . $note . "\n\n" . ltrim(implode("\n", $lines), "\n");
   }
 
   /**

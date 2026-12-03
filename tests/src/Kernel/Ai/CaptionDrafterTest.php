@@ -337,6 +337,73 @@ final class CaptionDrafterTest extends CaptionsKernelTestBase {
   }
 
   /**
+   * Header lines a provider writes under WEBVTT stay in the header.
+   *
+   * The note goes below them: above them they would be text outside any
+   * cue, and the draft would be refused as invalid.
+   */
+  public function testHeaderLinesKept(): void {
+    $this->useModel('plain');
+    \Drupal::service('event_dispatcher')->addListener(CaptionDraftEvent::class, static function (CaptionDraftEvent $event): void {
+      $event->webVtt = "WEBVTT\nKind: captions\nLanguage: en\n\n00:00.000 --> 00:02.000\nWelcome to the Acme tour.\n";
+    });
+    $media = $this->video();
+    \Drupal::service(CaptionDrafter::class)->draft($media);
+    [$vtt] = $this->draftOf($media);
+    $this->assertStringStartsWith("WEBVTT\nKind: captions\nLanguage: en\n\nNOTE\nDraft made by speech recognition", $vtt);
+    $this->assertStringContainsString("\n\n00:00.000 --> 00:02.000\nWelcome to the Acme tour.\n", $vtt);
+  }
+
+  /**
+   * Reviewed captions without a label leave no room for a draft beside them.
+   *
+   * Two unlabeled captions tracks in one language cannot be told apart, so
+   * the media form would refuse to save; the provider is not paid for that.
+   */
+  public function testDraftBesideReviewedCaptions(): void {
+    $media = $this->createCaptionedMedia($this->videoType, [static::track($this->createVttFile(static::captionsVtt()))]);
+    $runner = \Drupal::service(DraftRunner::class);
+    $result = $runner->run((string) $media->id(), 'en');
+    $this->assertSame(DraftJobStore::FAILED, $result['status']);
+    $this->assertStringContainsString('already has captions in this language', $result['message']);
+    $this->assertSame([], $this->calls());
+    $media = $this->loadMedia($media->id());
+    $this->assertCount(1, $media->get('field_captions'));
+    $this->assertCount(0, $media->validate());
+
+    // Captions in another language do not stand in the way.
+    $this->assertSame(DraftJobStore::DONE, $runner->run((string) $media->id(), 'fr')['status']);
+    $this->assertCount(0, $this->loadMedia($media->id())->validate());
+  }
+
+  /**
+   * A busy provider during "Draft now" leaves a draft that cron really makes.
+   *
+   * The editor is told the draft will be tried again later, so it has to be
+   * in the queue, once however often they press the button.
+   */
+  public function testBusyProviderQueuesRetry(): void {
+    $this->useModel('busy');
+    $media = $this->video();
+    $runner = \Drupal::service(DraftRunner::class);
+    $queue = \Drupal::service('queue')->get(DraftRunner::QUEUE);
+    $result = $runner->run((string) $media->id(), 'en');
+    $this->assertSame(DraftRunner::RETRY, $result['status']);
+    $this->assertStringContainsString('tried again later', $result['message']);
+    $this->assertSame(DraftJobStore::QUEUED, $this->job($media)['status']);
+    $this->assertSame(1, $queue->numberOfItems());
+    $runner->run((string) $media->id(), 'en');
+    $this->assertSame(1, $queue->numberOfItems());
+
+    // Once the provider answers again, cron makes the draft.
+    $this->useModel('vtt');
+    \Drupal::service('cron')->run();
+    $this->assertSame(0, $queue->numberOfItems());
+    $this->assertSame(DraftJobStore::DONE, $this->job($media)['status']);
+    $this->assertFalse($this->loadMedia($media->id())->get('field_captions')->isEmpty());
+  }
+
+  /**
    * Pressing draft again neither queues nor pays for a second draft.
    */
   public function testRepeatedRequests(): void {
@@ -395,6 +462,8 @@ final class CaptionDrafterTest extends CaptionsKernelTestBase {
     }
     catch (SuspendQueueException) {
       $this->assertSame(DraftJobStore::QUEUED, $this->job($other)['status']);
+      // Cron puts the item back itself; the worker adds no second one.
+      $this->assertSame(0, \Drupal::service('queue')->get(DraftRunner::QUEUE)->numberOfItems());
     }
 
     // Deleting the media forgets its job.

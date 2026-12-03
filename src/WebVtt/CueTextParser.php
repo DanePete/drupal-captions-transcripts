@@ -186,6 +186,15 @@ final class CueTextParser {
             $this->addProblem(ProblemCode::TextDropped, $offset, ['text' => $this->excerpt($offset)]);
             break;
           }
+          // A tag the cue ends inside, with no ">", takes the rest of the cue
+          // with it: "Press <Enter to continue" shows only "Press ". Only a
+          // known tag name with nothing after it loses no words.
+          if (!$token['terminated'] && ($type === NULL || ($token['annotation'] ?? '') !== '')) {
+            $this->addProblem(ProblemCode::TextDropped, $offset, ['text' => $this->excerpt($offset)]);
+            if ($type === NULL) {
+              break;
+            }
+          }
           if ($type === NULL) {
             if (!isset($unknown_tags[$name])) {
               $unknown_tags[$name] = TRUE;
@@ -253,6 +262,10 @@ final class CueTextParser {
           elseif (NodeType::fromTagName($name) !== NULL) {
             $this->addProblem(ProblemCode::UnmatchedEndTag, $offset, ['tag' => $name]);
           }
+          elseif (!$token['terminated']) {
+            // "</b right there" with no ">" takes the words with it.
+            $this->addProblem(ProblemCode::TextDropped, $offset, ['text' => $this->excerpt($offset)]);
+          }
           elseif (!isset($unknown_tags[$name])) {
             // Unknown tags are reported once, at their start tag if any.
             $unknown_tags[$name] = TRUE;
@@ -314,7 +327,7 @@ final class CueTextParser {
   /**
    * Emits the next token, following the spec's tokenizer states.
    *
-   * @return array{type: string, value: string, name: string, classes: list<string>, annotation: ?string}
+   * @return array{type: string, value: string, name: string, classes: list<string>, annotation: ?string, terminated: bool}
    *   The token.
    */
   private function nextToken(): array {
@@ -407,7 +420,7 @@ final class CueTextParser {
             return $this->token('start', name: $result);
           }
           if ($eof) {
-            return $this->token('start', name: $result);
+            return $this->token('start', name: $result, terminated: FALSE);
           }
           $result .= $c;
           $this->position++;
@@ -439,7 +452,7 @@ final class CueTextParser {
               $this->position++;
             }
             $classes[] = $buffer;
-            return $this->token('start', name: $result, classes: $classes);
+            return $this->token('start', name: $result, classes: $classes, terminated: !$eof);
           }
           $buffer .= $c;
           $this->position++;
@@ -455,7 +468,7 @@ final class CueTextParser {
               $this->position++;
             }
             $annotation = trim((string) preg_replace('/[\t\n\f\r ]+/', ' ', $buffer), "\t\n\f\r ");
-            return $this->token('start', name: $result, classes: $classes, annotation: $annotation);
+            return $this->token('start', name: $result, classes: $classes, annotation: $annotation, terminated: !$eof);
           }
           $buffer .= $c;
           $this->position++;
@@ -466,7 +479,7 @@ final class CueTextParser {
             if ($c === '>') {
               $this->position++;
             }
-            return $this->token('end', name: $result);
+            return $this->token('end', name: $result, terminated: !$eof);
           }
           $result .= $c;
           $this->position++;
@@ -499,17 +512,20 @@ final class CueTextParser {
    *   The classes of a start tag.
    * @param string|null $annotation
    *   The annotation of a start tag, if it had one.
+   * @param bool $terminated
+   *   Whether a tag ended at its ">" rather than at the end of the text.
    *
-   * @return array{type: string, value: string, name: string, classes: list<string>, annotation: ?string}
+   * @return array{type: string, value: string, name: string, classes: list<string>, annotation: ?string, terminated: bool}
    *   The token.
    */
-  private function token(string $type, string $value = '', string $name = '', array $classes = [], ?string $annotation = NULL): array {
+  private function token(string $type, string $value = '', string $name = '', array $classes = [], ?string $annotation = NULL, bool $terminated = TRUE): array {
     return [
       'type' => $type,
       'value' => $value,
       'name' => $name,
       'classes' => $classes,
       'annotation' => $annotation,
+      'terminated' => $terminated,
     ];
   }
 

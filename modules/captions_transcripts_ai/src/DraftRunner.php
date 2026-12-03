@@ -85,10 +85,22 @@ class DraftRunner {
   /**
    * Makes a draft now and records the outcome.
    *
+   * When the provider is busy the editor is told the draft will be tried
+   * again later, so a draft made outside the queue ("Draft now", Drush) is
+   * queued for cron then, unless one is already waiting. The queue worker
+   * passes $from_queue, as cron puts its own item back.
+   *
+   * @param int|string $media_id
+   *   The media ID.
+   * @param string $langcode
+   *   The spoken language, or empty for the media item's.
+   * @param bool $from_queue
+   *   Whether the queue worker is running the draft.
+   *
    * @return array{status: string, message: string}
    *   The status (a DraftJobStore constant or RETRY) and a message.
    */
-  public function run(int|string $media_id, string $langcode = ''): array {
+  public function run(int|string $media_id, string $langcode = '', bool $from_queue = FALSE): array {
     $media = $this->entityTypeManager->getStorage('media')->load($media_id);
     if (!$media instanceof MediaInterface) {
       $this->jobs->delete($media_id);
@@ -103,6 +115,12 @@ class DraftRunner {
     catch (DraftException $e) {
       $message = (string) $e->userMessage;
       if ($e->isRetryable()) {
+        if (!$from_queue && !$this->isWaiting($media_id)) {
+          $this->queueFactory->get(self::QUEUE)->createItem([
+            'media_id' => $media_id,
+            'langcode' => $langcode,
+          ]);
+        }
         $this->jobs->set($media_id, DraftJobStore::QUEUED, $message, $langcode);
         return ['status' => self::RETRY, 'message' => $message];
       }

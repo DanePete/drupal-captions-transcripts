@@ -41,7 +41,7 @@ class CaptionFileLoader {
   /**
    * Bumped whenever the parser's output or the entry format changes.
    */
-  private const VERSION = 2;
+  private const VERSION = 3;
 
   public function __construct(
     #[Autowire(service: 'cache.default')]

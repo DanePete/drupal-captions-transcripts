@@ -179,8 +179,14 @@ class CaptionTrackLocator {
   /**
    * Finds the caption tracks holding a file, through its usage records.
    *
+   * The default revision decides. When it does not hold the file, the most
+   * recent revision that does is used, as core's file access does since
+   * Drupal 11.4: a forward revision, or an earlier one that kept a draft
+   * after it was removed or its cues were edited.
+   *
    * @return list<array{0: \Drupal\Core\Entity\FieldableEntityInterface, 1: \Drupal\captions_transcripts\Plugin\Field\FieldType\CaptionTrackItem}>
-   *   Host entities paired with the track that holds the file.
+   *   Host entities, or revisions of them, paired with the track that holds
+   *   the file.
    */
   public function references(FileInterface $file): array {
     $references = [];
@@ -194,14 +200,62 @@ class CaptionTrackLocator {
         if (!$entity instanceof FieldableEntityInterface) {
           continue;
         }
-        foreach ($this->captionFields($entity) as $field_name) {
-          if ($item = $this->findItem($entity, $field_name, $file)) {
-            $references[] = [$entity, $item];
-          }
+        $found = $this->itemsHolding($entity, $file);
+        if ($found === [] && ($revision = $this->revisionHolding($entity, $file))) {
+          $found = $this->itemsHolding($revision, $file);
         }
+        array_push($references, ...$found);
       }
     }
     return $references;
+  }
+
+  /**
+   * Finds the caption tracks of one entity, or revision, that hold a file.
+   *
+   * @return list<array{0: \Drupal\Core\Entity\FieldableEntityInterface, 1: \Drupal\captions_transcripts\Plugin\Field\FieldType\CaptionTrackItem}>
+   *   The entity paired with each track holding the file.
+   */
+  protected function itemsHolding(FieldableEntityInterface $entity, FileInterface $file): array {
+    $found = [];
+    foreach ($this->captionFields($entity) as $field_name) {
+      if ($item = $this->findItem($entity, $field_name, $file)) {
+        $found[] = [$entity, $item];
+      }
+    }
+    return $found;
+  }
+
+  /**
+   * Gets the most recent revision whose caption tracks hold a file.
+   */
+  protected function revisionHolding(FieldableEntityInterface $entity, FileInterface $file): ?FieldableEntityInterface {
+    $fields = $this->captionFields($entity);
+    if ($fields === [] || !$entity instanceof RevisionableInterface || $entity->id() === NULL) {
+      return NULL;
+    }
+    $entity_type = $entity->getEntityType();
+    $storage = $this->entityTypeManager->getStorage($entity->getEntityTypeId());
+    $revision_key = $entity_type->getKey('revision');
+    if (!$storage instanceof RevisionableStorageInterface || !$revision_key) {
+      return NULL;
+    }
+    $query = $storage->getQuery()
+      ->allRevisions()
+      ->accessCheck(FALSE)
+      ->condition((string) $entity_type->getKey('id'), $entity->id())
+      ->sort($revision_key, 'DESC')
+      ->range(0, 1);
+    $holds = $query->orConditionGroup();
+    foreach ($fields as $field_name) {
+      $holds->condition($field_name . '.target_id', $file->id());
+    }
+    $revision_ids = array_keys($query->condition($holds)->execute());
+    if ($revision_ids === []) {
+      return NULL;
+    }
+    $revision = $storage->loadRevision($revision_ids[0]);
+    return $revision instanceof FieldableEntityInterface ? $revision : NULL;
   }
 
 }
